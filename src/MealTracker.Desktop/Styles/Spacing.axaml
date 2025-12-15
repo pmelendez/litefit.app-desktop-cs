@@ -1,0 +1,49 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Spacing Values -->
+    <x:Double x:Key="SpacingXXSmall">2</x:Double>
+    <x:Double x:Key="SpacingXSmall">4</x:Double>
+    <x:Double x:Key="SpacingSmall">8</x:Double>
+    <x:Double x:Key="SpacingMedium">12</x:Double>
+    <x:Double x:Key="SpacingLarge">16</x:Double>
+    <x:Double x:Key="SpacingXLarge">24</x:Double>
+    <x:Double x:Key="SpacingXXLarge">32</x:Double>
+    <x:Double x:Key="SpacingHuge">48</x:Double>
+
+    <!-- Margins -->
+    <Thickness x:Key="MarginSmall">8</Thickness>
+    <Thickness x:Key="MarginMedium">12</Thickness>
+    <Thickness x:Key="MarginLarge">16</Thickness>
+    <Thickness x:Key="MarginXLarge">24</Thickness>
+
+    <Thickness x:Key="MarginHorizontalSmall">8,0</Thickness>
+    <Thickness x:Key="MarginHorizontalMedium">12,0</Thickness>
+    <Thickness x:Key="MarginHorizontalLarge">16,0</Thickness>
+
+    <Thickness x:Key="MarginVerticalSmall">0,8</Thickness>
+    <Thickness x:Key="MarginVerticalMedium">0,12</Thickness>
+    <Thickness x:Key="MarginVerticalLarge">0,16</Thickness>
+
+    <!-- Padding -->
+    <Thickness x:Key="PaddingSmall">8</Thickness>
+    <Thickness x:Key="PaddingMedium">12</Thickness>
+    <Thickness x:Key="PaddingLarge">16</Thickness>
+    <Thickness x:Key="PaddingXLarge">24</Thickness>
+
+    <Thickness x:Key="PaddingCard">16,12</Thickness>
+    <Thickness x:Key="PaddingButton">16,10</Thickness>
+    <Thickness x:Key="PaddingInput">12,10</Thickness>
+
+    <!-- Corner Radius -->
+    <CornerRadius x:Key="CornerRadiusSmall">4</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusMedium">8</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusLarge">12</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusXLarge">16</CornerRadius>
+    <CornerRadius x:Key="CornerRadiusRound">9999</CornerRadius>
+
+    <!-- Border Thickness -->
+    <x:Double x:Key="BorderThicknessThin">1</x:Double>
+    <x:Double x:Key="BorderThicknessMedium">2</x:Double>
+
+</ResourceDictionary>

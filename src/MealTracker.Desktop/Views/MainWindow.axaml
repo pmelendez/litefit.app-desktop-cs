@@ -1,0 +1,63 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:MealTracker.Desktop.ViewModels"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
+        x:Class="MealTracker.Desktop.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Icon="/Assets/avalonia-logo.ico"
+        Title="MealTracker"
+        MinWidth="800"
+        MinHeight="600"
+        Background="{StaticResource BackgroundPrimaryBrush}">
+
+    <Design.DataContext>
+        <vm:MainWindowViewModel/>
+    </Design.DataContext>
+
+    <Grid RowDefinitions="Auto,*">
+        <!-- Navigation Header -->
+        <Border Grid.Row="0"
+                Background="{StaticResource SurfaceBrush}"
+                BorderBrush="{StaticResource DividerBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="16,12">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <!-- App Title -->
+                <TextBlock Grid.Column="0"
+                           Text="MealTracker"
+                           Classes="Heading3"
+                           VerticalAlignment="Center"/>
+
+                <!-- Navigation Buttons -->
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            HorizontalAlignment="Center"
+                            Spacing="8">
+                    <Button Command="{Binding NavigateToDailyLogCommand}"
+                            Classes="Ghost"
+                            Content="Daily Log"/>
+                    <Button Command="{Binding NavigateToSearchCommand}"
+                            Classes="Ghost"
+                            Content="Search Foods"/>
+                    <Button Command="{Binding NavigateToGoalsCommand}"
+                            Classes="Ghost"
+                            Content="Goals"/>
+                </StackPanel>
+
+                <!-- Placeholder for future actions -->
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8">
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Content Area -->
+        <ContentControl Grid.Row="1"
+                        Content="{Binding CurrentView}"
+                        Margin="0"/>
+    </Grid>
+
+</Window>

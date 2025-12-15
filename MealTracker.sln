@@ -1,0 +1,34 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{42D021F7-34AC-4C37-9577-3578905F0FAF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MealTracker.Core", "src\MealTracker.Core\MealTracker.Core.csproj", "{6A8492FB-60B4-4ECE-88C0-C7ADABFADCF5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MealTracker.Desktop", "src\MealTracker.Desktop\MealTracker.Desktop.csproj", "{5396928A-B5E0-4225-A9C1-73C1A6109641}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6A8492FB-60B4-4ECE-88C0-C7ADABFADCF5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6A8492FB-60B4-4ECE-88C0-C7ADABFADCF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6A8492FB-60B4-4ECE-88C0-C7ADABFADCF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6A8492FB-60B4-4ECE-88C0-C7ADABFADCF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5396928A-B5E0-4225-A9C1-73C1A6109641}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5396928A-B5E0-4225-A9C1-73C1A6109641}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5396928A-B5E0-4225-A9C1-73C1A6109641}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5396928A-B5E0-4225-A9C1-73C1A6109641}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6A8492FB-60B4-4ECE-88C0-C7ADABFADCF5} = {42D021F7-34AC-4C37-9577-3578905F0FAF}
+		{5396928A-B5E0-4225-A9C1-73C1A6109641} = {42D021F7-34AC-4C37-9577-3578905F0FAF}
+	EndGlobalSection
+EndGlobal

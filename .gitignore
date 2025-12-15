@@ -1,0 +1,64 @@
+# .NET and C#
+bin/
+obj/
+*.dll
+*.exe
+*.pdb
+*.exe.config
+
+# Visual Studio
+.vs/
+*.user
+*.userosscache
+*.sln.docstates
+.vscode/
+*.code-workspace
+
+# JetBrains IDEs
+.idea/
+.rider/
+*.sln.iml
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# User-specific files
+*.suo
+*.sln.user
+.vscode/
+
+# NuGet
+.nuget/
+packages/
+*.nupkg
+*.snupkg
+
+# Local database files
+mealtracker.db
+mealtracker.db-*
+*.db-wal
+*.db-shm
+
+# Build results
+publish/
+Release/
+Debug/
+
+# Test results
+TestResults/
+*.trx
+
+# Rider
+riderModule.iml
+
+# Python (for import scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+.env

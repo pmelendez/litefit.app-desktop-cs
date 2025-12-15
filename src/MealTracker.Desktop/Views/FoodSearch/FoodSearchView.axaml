@@ -1,0 +1,228 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:MealTracker.Desktop.ViewModels"
+             xmlns:models="using:MealTracker.Core.Models"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
+             x:Class="MealTracker.Desktop.Views.FoodSearch.FoodSearchView"
+             x:DataType="vm:FoodSearchViewModel">
+
+    <Grid Margin="24">
+        <!-- Main Search View -->
+        <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsAddingMeal}">
+            <!-- Search Box -->
+            <Border Grid.Row="0"
+                    Background="{StaticResource CardBackgroundBrush}"
+                    CornerRadius="{StaticResource CornerRadiusMedium}"
+                    Padding="16"
+                    Margin="0,0,0,16">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBox Grid.Column="0"
+                             Text="{Binding SearchQuery}"
+                             Watermark="Search for foods (e.g., chicken breast, apple, rice)"
+                             Padding="12"/>
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="12,0,0,0">
+                        <TextBlock Text="Searching..."
+                                   Classes="Caption"
+                                   IsVisible="{Binding IsSearching}"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Search Results -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <!-- Results Count -->
+                    <TextBlock Text="{Binding SearchResults.Count, StringFormat='{}{0} results'}"
+                               Classes="Caption"
+                               Margin="0,0,0,12"
+                               IsVisible="{Binding SearchResults.Count}"/>
+
+                    <!-- Results List -->
+                    <ItemsControl ItemsSource="{Binding SearchResults}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding $parent[ItemsControl].((vm:FoodSearchViewModel)DataContext).SelectFoodCommand}"
+                                        CommandParameter="{Binding}"
+                                        HorizontalAlignment="Stretch"
+                                        HorizontalContentAlignment="Stretch"
+                                        Background="Transparent"
+                                        Padding="0"
+                                        Margin="0,0,0,8">
+                                    <Border Background="{StaticResource CardBackgroundBrush}"
+                                            CornerRadius="{StaticResource CornerRadiusMedium}"
+                                            Padding="16">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding Description}"
+                                                           Classes="Body"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding BrandName}"
+                                                           Classes="Caption"
+                                                           IsVisible="{Binding BrandName, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+                                                    <TextBlock Classes="Caption">
+                                                        <Run Text="{Binding Calories, StringFormat='{}{0:0}'}" FontWeight="SemiBold"/>
+                                                        <Run Text=" cal"/>
+                                                    </TextBlock>
+                                                    <TextBlock Classes="Caption">
+                                                        <Run Text="P: "/>
+                                                        <Run Text="{Binding Protein, StringFormat='{}{0:0.0}g'}"/>
+                                                    </TextBlock>
+                                                    <TextBlock Classes="Caption">
+                                                        <Run Text="C: "/>
+                                                        <Run Text="{Binding Carbohydrate, StringFormat='{}{0:0.0}g'}"/>
+                                                    </TextBlock>
+                                                    <TextBlock Classes="Caption">
+                                                        <Run Text="F: "/>
+                                                        <Run Text="{Binding TotalFat, StringFormat='{}{0:0.0}g'}"/>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="+"
+                                                       FontSize="24"
+                                                       Foreground="{StaticResource PrimaryBrush}"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Empty State -->
+                    <StackPanel HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                IsVisible="{Binding !SearchResults.Count}"
+                                Margin="0,48,0,0">
+                        <TextBlock Text="Search for Foods"
+                                   Classes="Heading3"
+                                   HorizontalAlignment="Center"
+                                   IsVisible="{Binding !SearchQuery.Length}"/>
+                        <TextBlock Text="Type in the search box to find foods from the USDA database"
+                                   Classes="BodySecondary"
+                                   HorizontalAlignment="Center"
+                                   IsVisible="{Binding !SearchQuery.Length}"/>
+
+                        <TextBlock Text="No Results Found"
+                                   Classes="Heading3"
+                                   HorizontalAlignment="Center"
+                                   IsVisible="{Binding SearchQuery.Length}"/>
+                        <TextBlock Text="Try a different search term"
+                                   Classes="BodySecondary"
+                                   HorizontalAlignment="Center"
+                                   IsVisible="{Binding SearchQuery.Length}"/>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+
+        <!-- Add Meal Dialog -->
+        <Border Background="{StaticResource CardBackgroundBrush}"
+                CornerRadius="{StaticResource CornerRadiusLarge}"
+                Padding="24"
+                MaxWidth="500"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsVisible="{Binding IsAddingMeal}">
+            <StackPanel Spacing="16">
+                <TextBlock Text="Add to Meal" Classes="Heading3"/>
+
+                <!-- Food Name -->
+                <TextBlock Text="{Binding SelectedFood.DisplayName}"
+                           Classes="Body"
+                           TextWrapping="Wrap"/>
+
+                <!-- Quantity -->
+                <StackPanel>
+                    <TextBlock Text="Quantity" Classes="Label" Margin="0,0,0,4"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <NumericUpDown Grid.Column="0"
+                                       Value="{Binding Quantity}"
+                                       Minimum="1"
+                                       Maximum="10000"
+                                       Increment="10"/>
+                        <TextBox Grid.Column="1"
+                                 Text="{Binding Unit}"
+                                 Width="80"
+                                 Margin="8,0,0,0"/>
+                    </Grid>
+                </StackPanel>
+
+                <!-- Meal Type Selection -->
+                <StackPanel>
+                    <TextBlock Text="Meal" Classes="Label" Margin="0,0,0,4"/>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <RadioButton Content="Breakfast"
+                                     GroupName="MealType"
+                                     IsChecked="{Binding SelectedMealType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static models:MealType.Breakfast}}"/>
+                        <RadioButton Content="Lunch"
+                                     GroupName="MealType"
+                                     IsChecked="{Binding SelectedMealType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static models:MealType.Lunch}}"/>
+                        <RadioButton Content="Dinner"
+                                     GroupName="MealType"
+                                     IsChecked="{Binding SelectedMealType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static models:MealType.Dinner}}"/>
+                        <RadioButton Content="Snacks"
+                                     GroupName="MealType"
+                                     IsChecked="{Binding SelectedMealType, Converter={x:Static ObjectConverters.Equal}, ConverterParameter={x:Static models:MealType.Snacks}}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Calculated Nutrition -->
+                <Border Background="{StaticResource BackgroundSecondaryBrush}"
+                        CornerRadius="{StaticResource CornerRadiusMedium}"
+                        Padding="16">
+                    <Grid ColumnDefinitions="*,*,*,*">
+                        <StackPanel Grid.Column="0" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding CalculatedCalories, StringFormat='{}{0:0}'}"
+                                       Classes="Heading4"
+                                       Foreground="{StaticResource CaloriesBrush}"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="cal" Classes="Caption" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding CalculatedProtein, StringFormat='{}{0:0.0}g'}"
+                                       Classes="Heading4"
+                                       Foreground="{StaticResource ProteinBrush}"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="protein" Classes="Caption" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding CalculatedCarbs, StringFormat='{}{0:0.0}g'}"
+                                       Classes="Heading4"
+                                       Foreground="{StaticResource CarbsBrush}"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="carbs" Classes="Caption" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="3" HorizontalAlignment="Center">
+                            <TextBlock Text="{Binding CalculatedFat, StringFormat='{}{0:0.0}g'}"
+                                       Classes="Heading4"
+                                       Foreground="{StaticResource FatBrush}"
+                                       HorizontalAlignment="Center"/>
+                            <TextBlock Text="fat" Classes="Caption" HorizontalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Actions -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            Spacing="8"
+                            Margin="0,8,0,0">
+                    <Button Command="{Binding CancelAddCommand}"
+                            Classes="Secondary"
+                            Content="Cancel"/>
+                    <Button Command="{Binding AddMealCommand}"
+                            Classes="Primary"
+                            Content="Add to Meal"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

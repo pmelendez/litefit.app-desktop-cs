@@ -1,0 +1,240 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:MealTracker.Desktop.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
+             x:Class="MealTracker.Desktop.Views.DailyLog.DailyLogView"
+             x:DataType="vm:DailyLogViewModel">
+
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24">
+        <!-- Date Navigation -->
+        <Border Grid.Row="0"
+                Background="{StaticResource CardBackgroundBrush}"
+                CornerRadius="{StaticResource CornerRadiusMedium}"
+                Padding="16"
+                Margin="0,0,0,16">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+                <Button Grid.Column="0"
+                        Command="{Binding PreviousDayCommand}"
+                        Classes="Ghost"
+                        Content="&lt; Previous"/>
+
+                <TextBlock Grid.Column="1"
+                           Text="{Binding SelectedDate, StringFormat='{}{0:dddd, MMMM d, yyyy}'}"
+                           Classes="Heading3"
+                           HorizontalAlignment="Center"
+                           VerticalAlignment="Center"/>
+
+                <Button Grid.Column="2"
+                        Command="{Binding NextDayCommand}"
+                        Classes="Ghost"
+                        Content="Next &gt;"/>
+            </Grid>
+        </Border>
+
+        <!-- Macro Progress -->
+        <Border Grid.Row="1"
+                Background="{StaticResource CardBackgroundBrush}"
+                CornerRadius="{StaticResource CornerRadiusMedium}"
+                Padding="16"
+                Margin="0,0,0,16">
+            <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto,Auto">
+                <!-- Calories -->
+                <StackPanel Grid.Column="0" Grid.Row="0" HorizontalAlignment="Center" Margin="8">
+                    <TextBlock Text="CALORIES" Classes="MacroLabel" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding TotalCalories, StringFormat='{}{0:0}'}"
+                               Classes="MacroValue"
+                               Foreground="{StaticResource CaloriesBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding ActiveGoal.Calories, StringFormat='/ {0}'}"
+                               Classes="Caption"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Protein -->
+                <StackPanel Grid.Column="1" Grid.Row="0" HorizontalAlignment="Center" Margin="8">
+                    <TextBlock Text="PROTEIN" Classes="MacroLabel" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding TotalProtein, StringFormat='{}{0:0.0}g'}"
+                               Classes="MacroValue"
+                               Foreground="{StaticResource ProteinBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding ActiveGoal.ProteinGrams, StringFormat='/ {0}g'}"
+                               Classes="Caption"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Carbs -->
+                <StackPanel Grid.Column="2" Grid.Row="0" HorizontalAlignment="Center" Margin="8">
+                    <TextBlock Text="CARBS" Classes="MacroLabel" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding TotalCarbs, StringFormat='{}{0:0.0}g'}"
+                               Classes="MacroValue"
+                               Foreground="{StaticResource CarbsBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding ActiveGoal.CarbsGrams, StringFormat='/ {0}g'}"
+                               Classes="Caption"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Fat -->
+                <StackPanel Grid.Column="3" Grid.Row="0" HorizontalAlignment="Center" Margin="8">
+                    <TextBlock Text="FAT" Classes="MacroLabel" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding TotalFat, StringFormat='{}{0:0.0}g'}"
+                               Classes="MacroValue"
+                               Foreground="{StaticResource FatBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="{Binding ActiveGoal.FatGrams, StringFormat='/ {0}g'}"
+                               Classes="Caption"
+                               HorizontalAlignment="Center"/>
+                </StackPanel>
+
+                <!-- Progress Bars -->
+                <ProgressBar Grid.Column="0" Grid.Row="1" Value="{Binding CaloriesProgress}"
+                             Maximum="100" Height="6" Margin="8,8,8,0"
+                             Foreground="{StaticResource CaloriesBrush}"/>
+                <ProgressBar Grid.Column="1" Grid.Row="1" Value="{Binding ProteinProgress}"
+                             Maximum="100" Height="6" Margin="8,8,8,0"
+                             Foreground="{StaticResource ProteinBrush}"/>
+                <ProgressBar Grid.Column="2" Grid.Row="1" Value="{Binding CarbsProgress}"
+                             Maximum="100" Height="6" Margin="8,8,8,0"
+                             Foreground="{StaticResource CarbsBrush}"/>
+                <ProgressBar Grid.Column="3" Grid.Row="1" Value="{Binding FatProgress}"
+                             Maximum="100" Height="6" Margin="8,8,8,0"
+                             Foreground="{StaticResource FatBrush}"/>
+            </Grid>
+        </Border>
+
+        <!-- Meal Sections -->
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16">
+                <!-- Breakfast -->
+                <Border Background="{StaticResource CardBackgroundBrush}"
+                        CornerRadius="{StaticResource CornerRadiusMedium}"
+                        Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Breakfast" Classes="Heading4" Margin="0,0,0,12"/>
+                        <ItemsControl ItemsSource="{Binding BreakfastEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SurfaceBrush}"
+                                            CornerRadius="{StaticResource CornerRadiusSmall}"
+                                            Padding="12" Margin="0,0,0,8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding FoodName}" Classes="Body"/>
+                                                <TextBlock Text="{Binding QuantityDisplay}" Classes="Caption"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Calories, StringFormat='{}{0:0} cal'}"
+                                                       Classes="Body"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No breakfast entries yet"
+                                   Classes="BodySecondary"
+                                   IsVisible="{Binding !BreakfastEntries.Count}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Lunch -->
+                <Border Background="{StaticResource CardBackgroundBrush}"
+                        CornerRadius="{StaticResource CornerRadiusMedium}"
+                        Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Lunch" Classes="Heading4" Margin="0,0,0,12"/>
+                        <ItemsControl ItemsSource="{Binding LunchEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SurfaceBrush}"
+                                            CornerRadius="{StaticResource CornerRadiusSmall}"
+                                            Padding="12" Margin="0,0,0,8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding FoodName}" Classes="Body"/>
+                                                <TextBlock Text="{Binding QuantityDisplay}" Classes="Caption"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Calories, StringFormat='{}{0:0} cal'}"
+                                                       Classes="Body"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No lunch entries yet"
+                                   Classes="BodySecondary"
+                                   IsVisible="{Binding !LunchEntries.Count}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Dinner -->
+                <Border Background="{StaticResource CardBackgroundBrush}"
+                        CornerRadius="{StaticResource CornerRadiusMedium}"
+                        Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Dinner" Classes="Heading4" Margin="0,0,0,12"/>
+                        <ItemsControl ItemsSource="{Binding DinnerEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SurfaceBrush}"
+                                            CornerRadius="{StaticResource CornerRadiusSmall}"
+                                            Padding="12" Margin="0,0,0,8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding FoodName}" Classes="Body"/>
+                                                <TextBlock Text="{Binding QuantityDisplay}" Classes="Caption"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Calories, StringFormat='{}{0:0} cal'}"
+                                                       Classes="Body"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No dinner entries yet"
+                                   Classes="BodySecondary"
+                                   IsVisible="{Binding !DinnerEntries.Count}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Snacks -->
+                <Border Background="{StaticResource CardBackgroundBrush}"
+                        CornerRadius="{StaticResource CornerRadiusMedium}"
+                        Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="Snacks" Classes="Heading4" Margin="0,0,0,12"/>
+                        <ItemsControl ItemsSource="{Binding SnacksEntries}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{StaticResource SurfaceBrush}"
+                                            CornerRadius="{StaticResource CornerRadiusSmall}"
+                                            Padding="12" Margin="0,0,0,8">
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Grid.Column="0">
+                                                <TextBlock Text="{Binding FoodName}" Classes="Body"/>
+                                                <TextBlock Text="{Binding QuantityDisplay}" Classes="Caption"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Calories, StringFormat='{}{0:0} cal'}"
+                                                       Classes="Body"
+                                                       VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="No snacks entries yet"
+                                   Classes="BodySecondary"
+                                   IsVisible="{Binding !SnacksEntries.Count}"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

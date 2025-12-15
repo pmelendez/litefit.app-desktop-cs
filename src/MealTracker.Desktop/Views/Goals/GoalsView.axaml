@@ -1,0 +1,193 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="using:MealTracker.Desktop.ViewModels"
+             mc:Ignorable="d" d:DesignWidth="900" d:DesignHeight="700"
+             x:Class="MealTracker.Desktop.Views.Goals.GoalsView"
+             x:DataType="vm:GoalsViewModel">
+
+    <Grid Margin="24">
+        <!-- Main Content -->
+        <Grid RowDefinitions="Auto,*" IsVisible="{Binding !IsEditing}">
+            <!-- Header -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16">
+                <TextBlock Text="Macro Goals" Classes="Heading2"/>
+                <Button Grid.Column="1"
+                        Command="{Binding CreateNewCommand}"
+                        Classes="Primary"
+                        Content="Create New Goal"/>
+            </Grid>
+
+            <!-- Goals List -->
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Goals}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="{StaticResource CardBackgroundBrush}"
+                                    CornerRadius="{StaticResource CornerRadiusMedium}"
+                                    Padding="16"
+                                    Margin="0,0,0,12">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <!-- Active Indicator -->
+                                    <Border Grid.Column="0"
+                                            Width="4"
+                                            CornerRadius="2"
+                                            Background="{StaticResource SuccessBrush}"
+                                            IsVisible="{Binding IsActive}"
+                                            Margin="0,0,16,0"/>
+
+                                    <!-- Goal Info -->
+                                    <StackPanel Grid.Column="1">
+                                        <StackPanel Orientation="Horizontal" Spacing="8">
+                                            <TextBlock Text="{Binding Name}" Classes="Heading4"/>
+                                            <Border Background="{StaticResource SuccessLightBrush}"
+                                                    CornerRadius="{StaticResource CornerRadiusSmall}"
+                                                    Padding="8,2"
+                                                    IsVisible="{Binding IsActive}">
+                                                <TextBlock Text="Active"
+                                                           FontSize="10"
+                                                           Foreground="{StaticResource SuccessDarkBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,8,0,0">
+                                            <TextBlock Classes="Body">
+                                                <Run Text="{Binding Calories}" FontWeight="SemiBold"/>
+                                                <Run Text=" cal" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            </TextBlock>
+                                            <TextBlock Classes="Body">
+                                                <Run Text="{Binding ProteinGrams, StringFormat='{}{0:0}g'}" FontWeight="SemiBold"/>
+                                                <Run Text=" protein" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            </TextBlock>
+                                            <TextBlock Classes="Body">
+                                                <Run Text="{Binding CarbsGrams, StringFormat='{}{0:0}g'}" FontWeight="SemiBold"/>
+                                                <Run Text=" carbs" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            </TextBlock>
+                                            <TextBlock Classes="Body">
+                                                <Run Text="{Binding FatGrams, StringFormat='{}{0:0}g'}" FontWeight="SemiBold"/>
+                                                <Run Text=" fat" Foreground="{StaticResource TextSecondaryBrush}"/>
+                                            </TextBlock>
+                                        </StackPanel>
+                                    </StackPanel>
+
+                                    <!-- Actions -->
+                                    <StackPanel Grid.Column="2"
+                                                Orientation="Horizontal"
+                                                Spacing="8"
+                                                VerticalAlignment="Center">
+                                        <Button Command="{Binding $parent[ItemsControl].((vm:GoalsViewModel)DataContext).SetActiveCommand}"
+                                                CommandParameter="{Binding}"
+                                                Classes="Secondary"
+                                                Content="Set Active"
+                                                IsVisible="{Binding !IsActive}"/>
+                                        <Button Command="{Binding $parent[ItemsControl].((vm:GoalsViewModel)DataContext).EditCommand}"
+                                                CommandParameter="{Binding}"
+                                                Classes="Ghost"
+                                                Content="Edit"/>
+                                        <Button Command="{Binding $parent[ItemsControl].((vm:GoalsViewModel)DataContext).DeleteCommand}"
+                                                CommandParameter="{Binding}"
+                                                Classes="Ghost"
+                                                Foreground="{StaticResource ErrorBrush}"
+                                                Content="Delete"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- Empty State -->
+            <StackPanel Grid.Row="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsVisible="{Binding !Goals.Count}">
+                <TextBlock Text="No Goals Yet"
+                           Classes="Heading3"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="Create your first macro goal to start tracking"
+                           Classes="BodySecondary"
+                           HorizontalAlignment="Center"
+                           Margin="0,8,0,16"/>
+                <Button Command="{Binding CreateNewCommand}"
+                        Classes="Primary"
+                        Content="Create Goal"
+                        HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Edit Form -->
+        <Border Background="{StaticResource CardBackgroundBrush}"
+                CornerRadius="{StaticResource CornerRadiusLarge}"
+                Padding="24"
+                MaxWidth="500"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                IsVisible="{Binding IsEditing}">
+            <StackPanel Spacing="16">
+                <TextBlock Text="{Binding SelectedGoal, Converter={x:Null}, TargetNullValue='Create New Goal', FallbackValue='Edit Goal'}"
+                           Classes="Heading3"/>
+
+                <!-- Name -->
+                <StackPanel>
+                    <TextBlock Text="Goal Name" Classes="Label" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding EditName}"
+                             Watermark="e.g., Cutting, Bulking, Maintenance"/>
+                </StackPanel>
+
+                <!-- Macros -->
+                <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto">
+                    <StackPanel Grid.Column="0" Grid.Row="0" Margin="0,0,8,0">
+                        <TextBlock Text="Protein (g)" Classes="Label" Margin="0,0,0,4"/>
+                        <NumericUpDown Value="{Binding EditProtein}"
+                                       Minimum="0"
+                                       Maximum="500"
+                                       Increment="5"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1" Grid.Row="0" Margin="4,0">
+                        <TextBlock Text="Carbs (g)" Classes="Label" Margin="0,0,0,4"/>
+                        <NumericUpDown Value="{Binding EditCarbs}"
+                                       Minimum="0"
+                                       Maximum="800"
+                                       Increment="5"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="2" Grid.Row="0" Margin="8,0,0,0">
+                        <TextBlock Text="Fat (g)" Classes="Label" Margin="0,0,0,4"/>
+                        <NumericUpDown Value="{Binding EditFat}"
+                                       Minimum="0"
+                                       Maximum="300"
+                                       Increment="5"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Calculated Calories -->
+                <Border Background="{StaticResource BackgroundSecondaryBrush}"
+                        CornerRadius="{StaticResource CornerRadiusMedium}"
+                        Padding="16">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                        <TextBlock Text="Total Calories: " Classes="Body"/>
+                        <TextBlock Text="{Binding EditCalories}"
+                                   Classes="Heading4"
+                                   Foreground="{StaticResource PrimaryBrush}"/>
+                    </StackPanel>
+                </Border>
+
+                <!-- Actions -->
+                <StackPanel Orientation="Horizontal"
+                            HorizontalAlignment="Right"
+                            Spacing="8"
+                            Margin="0,8,0,0">
+                    <Button Command="{Binding CancelCommand}"
+                            Classes="Secondary"
+                            Content="Cancel"/>
+                    <Button Command="{Binding SaveCommand}"
+                            Classes="Primary"
+                            Content="Save Goal"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

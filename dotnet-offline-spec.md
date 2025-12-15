@@ -4,7 +4,7 @@
 **Date:** December 14, 2025
 **Target Platform:** Windows 10+, macOS 10.15+, Linux (Ubuntu 20.04+)
 **Architecture:** Standalone Offline Application
-**Database:** MySQL 8.0+
+**Database:** SQLite 3.x
 
 ---
 
@@ -27,7 +27,7 @@
 
 ### Purpose
 
-This specification defines the architecture and implementation plan for building a standalone Meal Tracker desktop application using .NET and Avalonia UI, with MySQL as a local database. The application is designed to work completely offline without any cloud dependencies.
+This specification defines the architecture and implementation plan for building a standalone Meal Tracker desktop application using .NET and Avalonia UI, with SQLite as an embedded database. The application is designed to work completely offline without any cloud dependencies.
 
 ### Key Design Decisions
 
@@ -35,8 +35,8 @@ This specification defines the architecture and implementation plan for building
 |-----------|------------|-----------|
 | **Frontend** | C# + Avalonia UI | Cross-platform XAML UI framework |
 | **Platform** | Native Desktop (Win/Mac/Linux) | Single codebase, native performance |
-| **Database** | MySQL 8.0+ | Robust, well-documented, full-text search |
-| **Data Access** | ADO.NET (MySqlConnector) | Lightweight, no ORM overhead |
+| **Database** | SQLite 3.x | Embedded, zero-config, FTS5 full-text search |
+| **Data Access** | ADO.NET (Microsoft.Data.Sqlite) | Lightweight, no ORM overhead |
 | **Theme** | Muted color palette | Calming, focused UI experience |
 | **Authentication** | None | Single-user offline application |
 | **Deployment** | Portable executable | No installer required, run from folder |
@@ -47,8 +47,8 @@ This specification defines the architecture and implementation plan for building
 - **Cross-Platform**: Run natively on Windows, macOS, and Linux with a single codebase
 - **Lightweight**: No ORM overhead, direct SQL for maximum performance
 - **Privacy-First**: All data stays on your machine, no cloud sync
-- **Zero-Cost**: No cloud infrastructure, no subscription fees
-- **Simple Setup**: Install MySQL, import USDA data, run the app
+- **Zero-Cost**: No cloud infrastructure, no subscription fees, no database server
+- **Simple Setup**: No database installation needed - SQLite embedded in app, just import USDA data and run
 
 ---
 
@@ -77,16 +77,17 @@ This specification defines the architecture and implementation plan for building
 │  ┌────────────────▼───────────────────────────────────────┐    │
 │  │  Data Access Layer (ADO.NET)                           │    │
 │  │  - Repository pattern                                  │    │
-│  │  - MySqlConnection management                          │    │
+│  │  - SqliteConnection management                         │    │
 │  │  - Direct SQL queries (no ORM)                         │    │
-│  │  - Full-text search                                    │    │
+│  │  - FTS5 full-text search                               │    │
 │  └────────────────┬───────────────────────────────────────┘    │
 └───────────────────┼──────────────────────────────────────────────┘
                     │
                     ↓
         ┌───────────────────────┐
-        │   MySQL Database       │
-        │   (Local Server)       │
+        │  SQLite Database       │
+        │  (Embedded File)       │
+        │  mealtracker.db        │
         │                        │
         │  - USDA Foods (~1M)    │
         │  - Macro Goals         │
@@ -107,13 +108,13 @@ This specification defines the architecture and implementation plan for building
    ViewModel validates input → Calls Repository method
 
 3. Data Access:
-   Repository creates MySqlConnection → Executes parameterized SQL → Returns data
+   Repository creates SqliteConnection → Executes parameterized SQL → Returns data
 
 4. UI Update:
    ViewModel updates ObservableCollection → UI automatically reflects changes
 
 5. Food Search:
-   User types search query → ViewModel debounces input → Repository executes FULLTEXT search → Results displayed instantly
+   User types search query → ViewModel debounces input → Repository executes FTS5 search → Results displayed instantly
 ```
 
 ---
@@ -128,7 +129,7 @@ This specification defines the architecture and implementation plan for building
 | **Framework** | .NET | 8.0+ | Cross-platform runtime |
 | **UI Framework** | Avalonia UI | 11.0+ | Cross-platform XAML UI |
 | **Architecture** | MVVM | - | Separation of concerns |
-| **Data Access** | MySqlConnector | 2.3+ | MySQL ADO.NET driver |
+| **Data Access** | Microsoft.Data.Sqlite | 8.0+ | SQLite ADO.NET driver |
 | **JSON** | System.Text.Json | Built-in | Configuration, recipes |
 | **Dependency Injection** | Microsoft.Extensions.DI | Built-in | Service container |
 | **Reactive Extensions** | ReactiveUI | 19.0+ | MVVM framework for Avalonia |
@@ -138,10 +139,10 @@ This specification defines the architecture and implementation plan for building
 
 | Component | Technology | Version | Purpose |
 |-----------|------------|---------|---------|
-| **RDBMS** | MySQL | 8.0+ | Local database server |
-| **Storage Engine** | InnoDB | Default | ACID compliance, transactions |
-| **Full-Text Search** | MySQL FULLTEXT | Built-in | Food search functionality |
-| **Character Set** | utf8mb4 | Default | Full Unicode support |
+| **RDBMS** | SQLite | 3.35+ | Embedded database file |
+| **Storage Engine** | SQLite | Default | ACID compliance, transactions |
+| **Full-Text Search** | FTS5 | Built-in | Food search functionality |
+| **Character Set** | UTF-8 | Default | Full Unicode support |
 
 ### Development Tools
 
@@ -149,7 +150,7 @@ This specification defines the architecture and implementation plan for building
 |------|---------|
 | **Visual Studio 2022** | Windows IDE |
 | **JetBrains Rider** | Cross-platform IDE |
-| **MySQL Workbench** | Database administration |
+| **DB Browser for SQLite** | Database administration |
 | **Git** | Version control |
 
 ---
@@ -212,107 +213,137 @@ This specification defines the architecture and implementation plan for building
 
 ## Data Architecture
 
-### MySQL Database Schema
+### SQLite Database Schema
 
 #### Table 1: `usda_foods`
 
 ```sql
 CREATE TABLE usda_foods (
-    fdc_id INT PRIMARY KEY,
-    description VARCHAR(255) NOT NULL,
-    data_type VARCHAR(50),
-    brand_owner VARCHAR(255),
-    brand_name VARCHAR(255),
-    serving_size DECIMAL(10,2),
-    serving_size_unit VARCHAR(50),
-    household_serving VARCHAR(100),
+    fdc_id INTEGER PRIMARY KEY,
+    description TEXT NOT NULL,
+    data_type TEXT,
+    brand_owner TEXT,
+    brand_name TEXT,
+    serving_size REAL,
+    serving_size_unit TEXT,
+    household_serving TEXT,
 
     -- Nutritional values per 100g
-    calories DECIMAL(10,2),
-    protein DECIMAL(10,2),
-    carbohydrate DECIMAL(10,2),
-    total_fat DECIMAL(10,2),
-    fiber DECIMAL(10,2),
-    sugar DECIMAL(10,2),
-    saturated_fat DECIMAL(10,2),
-    sodium DECIMAL(10,2),
+    calories REAL,
+    protein REAL,
+    carbohydrate REAL,
+    total_fat REAL,
+    fiber REAL,
+    sugar REAL,
+    saturated_fat REAL,
+    sodium REAL,
 
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-    -- Full-text search index
-    FULLTEXT KEY idx_description (description, brand_name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- FTS5 virtual table for full-text search
+CREATE VIRTUAL TABLE usda_foods_fts USING fts5(
+    description,
+    brand_name,
+    content='usda_foods',
+    content_rowid='fdc_id'
+);
+
+-- Triggers to keep FTS index in sync
+CREATE TRIGGER usda_foods_ai AFTER INSERT ON usda_foods BEGIN
+  INSERT INTO usda_foods_fts(rowid, description, brand_name)
+  VALUES (new.fdc_id, new.description, new.brand_name);
+END;
+
+CREATE TRIGGER usda_foods_ad AFTER DELETE ON usda_foods BEGIN
+  INSERT INTO usda_foods_fts(usda_foods_fts, rowid, description, brand_name)
+  VALUES('delete', old.fdc_id, old.description, old.brand_name);
+END;
+
+CREATE TRIGGER usda_foods_au AFTER UPDATE ON usda_foods BEGIN
+  INSERT INTO usda_foods_fts(usda_foods_fts, rowid, description, brand_name)
+  VALUES('delete', old.fdc_id, old.description, old.brand_name);
+  INSERT INTO usda_foods_fts(rowid, description, brand_name)
+  VALUES (new.fdc_id, new.description, new.brand_name);
+END;
 ```
 
 #### Table 2: `macro_goals`
 
 ```sql
 CREATE TABLE macro_goals (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    protein_grams DECIMAL(6,2) NOT NULL,
-    carbs_grams DECIMAL(6,2) NOT NULL,
-    fat_grams DECIMAL(6,2) NOT NULL,
-    calories INT GENERATED ALWAYS AS (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    protein_grams REAL NOT NULL,
+    carbs_grams REAL NOT NULL,
+    fat_grams REAL NOT NULL,
+    calories INTEGER GENERATED ALWAYS AS (
         (protein_grams * 4) + (carbs_grams * 4) + (fat_grams * 9)
     ) STORED,
-    is_active BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    is_active INTEGER DEFAULT 0 CHECK(is_active IN (0, 1)),
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-    INDEX idx_active (is_active)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX idx_active ON macro_goals(is_active);
+
+-- Trigger to update updated_at timestamp
+CREATE TRIGGER macro_goals_updated AFTER UPDATE ON macro_goals BEGIN
+  UPDATE macro_goals SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
 ```
 
 #### Table 3: `daily_logs`
 
 ```sql
 CREATE TABLE daily_logs (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    log_date DATE NOT NULL UNIQUE,
-    macro_goal_id INT,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    log_date TEXT NOT NULL UNIQUE,
+    macro_goal_id INTEGER,
     notes TEXT,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (macro_goal_id) REFERENCES macro_goals(id) ON DELETE SET NULL
+);
 
-    FOREIGN KEY (macro_goal_id) REFERENCES macro_goals(id) ON DELETE SET NULL,
-    INDEX idx_log_date (log_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE INDEX idx_log_date ON daily_logs(log_date);
+
+-- Trigger to update updated_at timestamp
+CREATE TRIGGER daily_logs_updated AFTER UPDATE ON daily_logs BEGIN
+  UPDATE daily_logs SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
 ```
 
 #### Table 4: `meal_entries`
 
 ```sql
 CREATE TABLE meal_entries (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    daily_log_id INT NOT NULL,
-    meal_type ENUM('breakfast', 'lunch', 'dinner', 'snacks') NOT NULL,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    daily_log_id INTEGER NOT NULL,
+    meal_type TEXT NOT NULL CHECK(meal_type IN ('breakfast', 'lunch', 'dinner', 'snacks')),
 
     -- Food reference (one of three, enforced by CHECK constraint)
-    fdc_id INT,
-    custom_food_id INT,
-    recipe_id INT,
+    fdc_id INTEGER,
+    custom_food_id INTEGER,
+    recipe_id INTEGER,
 
-    quantity DECIMAL(10,2) NOT NULL,
-    unit VARCHAR(50) NOT NULL,
-    gram_weight DECIMAL(10,2),
+    quantity REAL NOT NULL,
+    unit TEXT NOT NULL,
+    gram_weight REAL,
 
     -- Cached nutritional values (for historical accuracy)
-    calories DECIMAL(10,2) NOT NULL,
-    protein DECIMAL(10,2) NOT NULL,
-    carbohydrate DECIMAL(10,2) NOT NULL,
-    total_fat DECIMAL(10,2) NOT NULL,
-    fiber DECIMAL(10,2),
+    calories REAL NOT NULL,
+    protein REAL NOT NULL,
+    carbohydrate REAL NOT NULL,
+    total_fat REAL NOT NULL,
+    fiber REAL,
 
-    logged_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    logged_at TEXT DEFAULT CURRENT_TIMESTAMP,
 
     FOREIGN KEY (daily_log_id) REFERENCES daily_logs(id) ON DELETE CASCADE,
     FOREIGN KEY (fdc_id) REFERENCES usda_foods(fdc_id) ON DELETE SET NULL,
     FOREIGN KEY (custom_food_id) REFERENCES custom_foods(id) ON DELETE SET NULL,
     FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE SET NULL,
-
-    INDEX idx_daily_log_meal (daily_log_id, meal_type),
-    INDEX idx_logged_at (logged_at),
 
     -- Ensure only one food reference is set
     CHECK (
@@ -320,104 +351,148 @@ CREATE TABLE meal_entries (
         (fdc_id IS NULL AND custom_food_id IS NOT NULL AND recipe_id IS NULL) OR
         (fdc_id IS NULL AND custom_food_id IS NULL AND recipe_id IS NOT NULL)
     )
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
+
+CREATE INDEX idx_daily_log_meal ON meal_entries(daily_log_id, meal_type);
+CREATE INDEX idx_logged_at ON meal_entries(logged_at);
 ```
 
 #### Table 5: `custom_foods`
 
 ```sql
 CREATE TABLE custom_foods (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    brand VARCHAR(255),
-    serving_size DECIMAL(10,2) NOT NULL,
-    serving_size_unit VARCHAR(50) NOT NULL,
-    household_serving VARCHAR(100),
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    brand TEXT,
+    serving_size REAL NOT NULL,
+    serving_size_unit TEXT NOT NULL,
+    household_serving TEXT,
 
     -- Nutritional values
-    calories DECIMAL(10,2) NOT NULL,
-    protein DECIMAL(10,2) NOT NULL,
-    carbohydrate DECIMAL(10,2) NOT NULL,
-    total_fat DECIMAL(10,2) NOT NULL,
-    fiber DECIMAL(10,2),
-    sugar DECIMAL(10,2),
-    saturated_fat DECIMAL(10,2),
-    sodium DECIMAL(10,2),
+    calories REAL NOT NULL,
+    protein REAL NOT NULL,
+    carbohydrate REAL NOT NULL,
+    total_fat REAL NOT NULL,
+    fiber REAL,
+    sugar REAL,
+    saturated_fat REAL,
+    sodium REAL,
 
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-    FULLTEXT KEY idx_name (name, brand)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- FTS5 virtual table for custom foods search
+CREATE VIRTUAL TABLE custom_foods_fts USING fts5(
+    name,
+    brand,
+    content='custom_foods',
+    content_rowid='id'
+);
+
+-- Triggers to keep FTS index in sync
+CREATE TRIGGER custom_foods_ai AFTER INSERT ON custom_foods BEGIN
+  INSERT INTO custom_foods_fts(rowid, name, brand)
+  VALUES (new.id, new.name, new.brand);
+END;
+
+CREATE TRIGGER custom_foods_ad AFTER DELETE ON custom_foods BEGIN
+  INSERT INTO custom_foods_fts(custom_foods_fts, rowid, name, brand)
+  VALUES('delete', old.id, old.name, old.brand);
+END;
+
+CREATE TRIGGER custom_foods_au AFTER UPDATE ON custom_foods BEGIN
+  INSERT INTO custom_foods_fts(custom_foods_fts, rowid, name, brand)
+  VALUES('delete', old.id, old.name, old.brand);
+  INSERT INTO custom_foods_fts(rowid, name, brand)
+  VALUES (new.id, new.name, new.brand);
+  UPDATE custom_foods SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
 ```
 
 #### Table 6: `recipes`
 
 ```sql
 CREATE TABLE recipes (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(255) NOT NULL,
-    servings INT NOT NULL,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    servings INTEGER NOT NULL,
     instructions TEXT,
     notes TEXT,
 
     -- Cached totals (computed from ingredients)
-    total_calories DECIMAL(10,2),
-    total_protein DECIMAL(10,2),
-    total_carbohydrate DECIMAL(10,2),
-    total_fat DECIMAL(10,2),
+    total_calories REAL,
+    total_protein REAL,
+    total_carbohydrate REAL,
+    total_fat REAL,
 
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+);
 
-    FULLTEXT KEY idx_name (name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- FTS5 virtual table for recipe search
+CREATE VIRTUAL TABLE recipes_fts USING fts5(
+    name,
+    content='recipes',
+    content_rowid='id'
+);
+
+-- Triggers to keep FTS index in sync
+CREATE TRIGGER recipes_ai AFTER INSERT ON recipes BEGIN
+  INSERT INTO recipes_fts(rowid, name) VALUES (new.id, new.name);
+END;
+
+CREATE TRIGGER recipes_ad AFTER DELETE ON recipes BEGIN
+  INSERT INTO recipes_fts(recipes_fts, rowid, name) VALUES('delete', old.id, old.name);
+END;
+
+CREATE TRIGGER recipes_au AFTER UPDATE ON recipes BEGIN
+  INSERT INTO recipes_fts(recipes_fts, rowid, name) VALUES('delete', old.id, old.name);
+  INSERT INTO recipes_fts(rowid, name) VALUES (new.id, new.name);
+  UPDATE recipes SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id;
+END;
 ```
 
 #### Table 7: `recipe_ingredients`
 
 ```sql
 CREATE TABLE recipe_ingredients (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    recipe_id INT NOT NULL,
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipe_id INTEGER NOT NULL,
 
     -- Food reference (one of two)
-    fdc_id INT,
-    custom_food_id INT,
+    fdc_id INTEGER,
+    custom_food_id INTEGER,
 
-    quantity DECIMAL(10,2) NOT NULL,
-    unit VARCHAR(50) NOT NULL,
-    gram_weight DECIMAL(10,2),
+    quantity REAL NOT NULL,
+    unit TEXT NOT NULL,
+    gram_weight REAL,
 
     FOREIGN KEY (recipe_id) REFERENCES recipes(id) ON DELETE CASCADE,
     FOREIGN KEY (fdc_id) REFERENCES usda_foods(fdc_id) ON DELETE CASCADE,
     FOREIGN KEY (custom_food_id) REFERENCES custom_foods(id) ON DELETE CASCADE,
-
-    INDEX idx_recipe (recipe_id),
 
     -- Ensure only one food reference is set
     CHECK (
         (fdc_id IS NOT NULL AND custom_food_id IS NULL) OR
         (fdc_id IS NULL AND custom_food_id IS NOT NULL)
     )
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+);
+
+CREATE INDEX idx_recipe ON recipe_ingredients(recipe_id);
 ```
 
 ### Database Indexes Strategy
 
-```sql
--- Food search optimization
-ALTER TABLE usda_foods ADD FULLTEXT INDEX idx_food_search (description, brand_name, brand_owner);
+SQLite indexes are created as separate statements (shown above in table definitions):
 
--- Date range queries
-ALTER TABLE daily_logs ADD INDEX idx_date_range (log_date);
+- **FTS5 Full-Text Search**: Virtual tables (`usda_foods_fts`, `custom_foods_fts`, `recipes_fts`) provide fast full-text search with automatic synchronization via triggers
+- **Date Range Queries**: `idx_log_date` on `daily_logs(log_date)` for efficient date filtering
+- **Meal Entry Lookups**: `idx_daily_log_meal` on `meal_entries(daily_log_id, meal_type)` for grouped meal queries
+- **Recipe Lookups**: `idx_recipe` on `recipe_ingredients(recipe_id)` for ingredient queries
+- **Active Goal Lookup**: `idx_active` on `macro_goals(is_active)` for fast active goal retrieval
 
--- Meal entry lookups
-ALTER TABLE meal_entries ADD INDEX idx_daily_log_meal_type (daily_log_id, meal_type);
-
--- Recipe ingredient lookups
-ALTER TABLE recipe_ingredients ADD INDEX idx_recipe_food (recipe_id, fdc_id, custom_food_id);
-```
+All indexes are automatically maintained by SQLite.
 
 ---
 
@@ -427,27 +502,33 @@ ALTER TABLE recipe_ingredients ADD INDEX idx_recipe_food (recipe_id, fdc_id, cus
 
 ```csharp
 // Data/DatabaseConnection.cs
-using MySqlConnector;
+using Microsoft.Data.Sqlite;
 using System;
+using System.IO;
 
 namespace MealTracker.Core.Data
 {
     public class DatabaseConnection : IDisposable
     {
         private readonly string _connectionString;
-        private MySqlConnection? _connection;
+        private SqliteConnection? _connection;
 
         public DatabaseConnection(string connectionString)
         {
             _connectionString = connectionString;
         }
 
-        public MySqlConnection GetConnection()
+        public SqliteConnection GetConnection()
         {
             if (_connection == null || _connection.State != System.Data.ConnectionState.Open)
             {
-                _connection = new MySqlConnection(_connectionString);
+                _connection = new SqliteConnection(_connectionString);
                 _connection.Open();
+
+                // Enable foreign keys (not enabled by default in SQLite)
+                using var cmd = _connection.CreateCommand();
+                cmd.CommandText = "PRAGMA foreign_keys = ON;";
+                cmd.ExecuteNonQuery();
             }
             return _connection;
         }
@@ -463,17 +544,18 @@ namespace MealTracker.Core.Data
     {
         public static string GetConnectionString()
         {
-            // Load from appsettings.json or environment variables
-            return new MySqlConnectionStringBuilder
+            // Database file stored in user's app data directory
+            var appDataPath = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var dbDirectory = Path.Combine(appDataPath, "MealTracker");
+            Directory.CreateDirectory(dbDirectory);
+
+            var dbPath = Path.Combine(dbDirectory, "mealtracker.db");
+
+            return new SqliteConnectionStringBuilder
             {
-                Server = "localhost",
-                Database = "meal_tracker",
-                UserID = "meal_tracker_user",
-                Password = "your_secure_password",
-                Port = 3306,
-                CharacterSet = "utf8mb4",
-                ConnectionTimeout = 30,
-                AllowUserVariables = true
+                DataSource = dbPath,
+                Mode = SqliteOpenMode.ReadWriteCreate,
+                Cache = SqliteCacheMode.Shared
             }.ToString();
         }
     }
@@ -484,7 +566,7 @@ namespace MealTracker.Core.Data
 
 ```csharp
 // Data/Repositories/MacroGoalRepository.cs
-using MySqlConnector;
+using Microsoft.Data.Sqlite;
 using MealTracker.Core.Models;
 using System;
 using System.Collections.Generic;
@@ -497,7 +579,7 @@ namespace MealTracker.Core.Data.Repositories
         Task<List<MacroGoal>> GetAllAsync();
         Task<MacroGoal?> GetActiveAsync();
         Task<MacroGoal?> GetByIdAsync(int id);
-        Task<int> CreateAsync(MacroGoal goal);
+        Task<long> CreateAsync(MacroGoal goal);
         Task<bool> UpdateAsync(MacroGoal goal);
         Task<bool> DeleteAsync(int id);
         Task<bool> SetActiveAsync(int id);
@@ -516,7 +598,7 @@ namespace MealTracker.Core.Data.Repositories
         {
             var goals = new List<MacroGoal>();
 
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = @"
@@ -525,22 +607,22 @@ namespace MealTracker.Core.Data.Repositories
                 FROM macro_goals
                 ORDER BY is_active DESC, created_at DESC";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             using var reader = await command.ExecuteReaderAsync();
 
             while (await reader.ReadAsync())
             {
                 goals.Add(new MacroGoal
                 {
-                    Id = reader.GetInt32("id"),
-                    Name = reader.GetString("name"),
-                    ProteinGrams = reader.GetDecimal("protein_grams"),
-                    CarbsGrams = reader.GetDecimal("carbs_grams"),
-                    FatGrams = reader.GetDecimal("fat_grams"),
-                    Calories = reader.GetInt32("calories"),
-                    IsActive = reader.GetBoolean("is_active"),
-                    CreatedAt = reader.GetDateTime("created_at"),
-                    UpdatedAt = reader.GetDateTime("updated_at")
+                    Id = reader.GetInt32(0),
+                    Name = reader.GetString(1),
+                    ProteinGrams = (decimal)reader.GetDouble(2),
+                    CarbsGrams = (decimal)reader.GetDouble(3),
+                    FatGrams = (decimal)reader.GetDouble(4),
+                    Calories = reader.GetInt32(5),
+                    IsActive = reader.GetInt32(6) == 1,
+                    CreatedAt = DateTime.Parse(reader.GetString(7)),
+                    UpdatedAt = DateTime.Parse(reader.GetString(8))
                 });
             }
 
@@ -549,49 +631,49 @@ namespace MealTracker.Core.Data.Repositories
 
         public async Task<MacroGoal?> GetActiveAsync()
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = @"
                 SELECT id, name, protein_grams, carbs_grams, fat_grams,
                        calories, is_active, created_at, updated_at
                 FROM macro_goals
-                WHERE is_active = TRUE
+                WHERE is_active = 1
                 LIMIT 1";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             using var reader = await command.ExecuteReaderAsync();
 
             if (await reader.ReadAsync())
             {
                 return new MacroGoal
                 {
-                    Id = reader.GetInt32("id"),
-                    Name = reader.GetString("name"),
-                    ProteinGrams = reader.GetDecimal("protein_grams"),
-                    CarbsGrams = reader.GetDecimal("carbs_grams"),
-                    FatGrams = reader.GetDecimal("fat_grams"),
-                    Calories = reader.GetInt32("calories"),
-                    IsActive = reader.GetBoolean("is_active"),
-                    CreatedAt = reader.GetDateTime("created_at"),
-                    UpdatedAt = reader.GetDateTime("updated_at")
+                    Id = reader.GetInt32(0),
+                    Name = reader.GetString(1),
+                    ProteinGrams = (decimal)reader.GetDouble(2),
+                    CarbsGrams = (decimal)reader.GetDouble(3),
+                    FatGrams = (decimal)reader.GetDouble(4),
+                    Calories = reader.GetInt32(5),
+                    IsActive = reader.GetInt32(6) == 1,
+                    CreatedAt = DateTime.Parse(reader.GetString(7)),
+                    UpdatedAt = DateTime.Parse(reader.GetString(8))
                 };
             }
 
             return null;
         }
 
-        public async Task<int> CreateAsync(MacroGoal goal)
+        public async Task<long> CreateAsync(MacroGoal goal)
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = @"
                 INSERT INTO macro_goals (name, protein_grams, carbs_grams, fat_grams, is_active)
                 VALUES (@name, @protein, @carbs, @fat, @isActive);
-                SELECT LAST_INSERT_ID();";
+                SELECT last_insert_rowid();";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.Parameters.AddWithValue("@name", goal.Name);
             command.Parameters.AddWithValue("@protein", goal.ProteinGrams);
             command.Parameters.AddWithValue("@carbs", goal.CarbsGrams);
@@ -604,7 +686,7 @@ namespace MealTracker.Core.Data.Repositories
 
         public async Task<bool> UpdateAsync(MacroGoal goal)
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = @"
@@ -616,7 +698,7 @@ namespace MealTracker.Core.Data.Repositories
                     is_active = @isActive
                 WHERE id = @id";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.Parameters.AddWithValue("@id", goal.Id);
             command.Parameters.AddWithValue("@name", goal.Name);
             command.Parameters.AddWithValue("@protein", goal.ProteinGrams);
@@ -630,12 +712,12 @@ namespace MealTracker.Core.Data.Repositories
 
         public async Task<bool> DeleteAsync(int id)
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = "DELETE FROM macro_goals WHERE id = @id";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.Parameters.AddWithValue("@id", id);
 
             var rowsAffected = await command.ExecuteNonQueryAsync();
@@ -644,7 +726,7 @@ namespace MealTracker.Core.Data.Repositories
 
         public async Task<bool> SetActiveAsync(int id)
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             using var transaction = await connection.BeginTransactionAsync();
@@ -652,15 +734,15 @@ namespace MealTracker.Core.Data.Repositories
             try
             {
                 // Deactivate all goals
-                var deactivateSql = "UPDATE macro_goals SET is_active = FALSE";
-                using (var deactivateCommand = new MySqlCommand(deactivateSql, connection, transaction))
+                var deactivateSql = "UPDATE macro_goals SET is_active = 0";
+                using (var deactivateCommand = new SqliteCommand(deactivateSql, connection, transaction))
                 {
                     await deactivateCommand.ExecuteNonQueryAsync();
                 }
 
                 // Activate the selected goal
-                var activateSql = "UPDATE macro_goals SET is_active = TRUE WHERE id = @id";
-                using (var activateCommand = new MySqlCommand(activateSql, connection, transaction))
+                var activateSql = "UPDATE macro_goals SET is_active = 1 WHERE id = @id";
+                using (var activateCommand = new SqliteCommand(activateSql, connection, transaction))
                 {
                     activateCommand.Parameters.AddWithValue("@id", id);
                     await activateCommand.ExecuteNonQueryAsync();
@@ -678,7 +760,7 @@ namespace MealTracker.Core.Data.Repositories
 
         public async Task<MacroGoal?> GetByIdAsync(int id)
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = @"
@@ -687,7 +769,7 @@ namespace MealTracker.Core.Data.Repositories
                 FROM macro_goals
                 WHERE id = @id";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.Parameters.AddWithValue("@id", id);
 
             using var reader = await command.ExecuteReaderAsync();
@@ -718,7 +800,7 @@ namespace MealTracker.Core.Data.Repositories
 
 ```csharp
 // Data/Repositories/FoodSearchRepository.cs
-using MySqlConnector;
+using Microsoft.Data.Sqlite;
 using MealTracker.Core.Models;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -744,22 +826,23 @@ namespace MealTracker.Core.Data.Repositories
         {
             var foods = new List<USDAFood>();
 
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
-            // Use MySQL FULLTEXT search for fast searching
+            // Use SQLite FTS5 full-text search for fast searching
             var sql = @"
-                SELECT fdc_id, description, data_type, brand_owner, brand_name,
-                       serving_size, serving_size_unit, household_serving,
-                       calories, protein, carbohydrate, total_fat, fiber,
-                       sugar, saturated_fat, sodium,
-                       MATCH(description, brand_name) AGAINST(@query IN NATURAL LANGUAGE MODE) AS relevance
-                FROM usda_foods
-                WHERE MATCH(description, brand_name) AGAINST(@query IN NATURAL LANGUAGE MODE)
-                ORDER BY relevance DESC, description
+                SELECT f.fdc_id, f.description, f.data_type, f.brand_owner, f.brand_name,
+                       f.serving_size, f.serving_size_unit, f.household_serving,
+                       f.calories, f.protein, f.carbohydrate, f.total_fat, f.fiber,
+                       f.sugar, f.saturated_fat, f.sodium,
+                       fts.rank AS relevance
+                FROM usda_foods_fts fts
+                JOIN usda_foods f ON f.fdc_id = fts.rowid
+                WHERE usda_foods_fts MATCH @query
+                ORDER BY fts.rank, f.description
                 LIMIT @limit";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.Parameters.AddWithValue("@query", query);
             command.Parameters.AddWithValue("@limit", limit);
 
@@ -775,7 +858,7 @@ namespace MealTracker.Core.Data.Repositories
 
         public async Task<USDAFood?> GetByIdAsync(int fdcId)
         {
-            using var connection = new MySqlConnection(_connectionString);
+            using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
 
             var sql = @"
@@ -786,7 +869,7 @@ namespace MealTracker.Core.Data.Repositories
                 FROM usda_foods
                 WHERE fdc_id = @fdcId";
 
-            using var command = new MySqlCommand(sql, connection);
+            using var command = new SqliteCommand(sql, connection);
             command.Parameters.AddWithValue("@fdcId", fdcId);
 
             using var reader = await command.ExecuteReaderAsync();
@@ -799,7 +882,7 @@ namespace MealTracker.Core.Data.Repositories
             return null;
         }
 
-        private USDAFood MapToUSDAFood(MySqlDataReader reader)
+        private USDAFood MapToUSDAFood(SqliteDataReader reader)
         {
             return new USDAFood
             {
@@ -955,12 +1038,8 @@ MealTracker/
 // appsettings.json
 {
   "Database": {
-    "Server": "localhost",
-    "Port": 3306,
-    "Database": "meal_tracker",
-    "UserId": "meal_tracker_user",
-    "Password": "your_secure_password",
-    "CharSet": "utf8mb4"
+    "FileName": "mealtracker.db",
+    "Location": "AppData"
   },
   "UI": {
     "Theme": "Muted",
@@ -979,7 +1058,7 @@ MealTracker/
 
 ### Import Strategy
 
-The USDA FoodData Central database will be imported from CSV files into MySQL.
+The USDA FoodData Central database will be imported from CSV files into SQLite using a Python script or C# bulk insert utility.
 
 ### Database Setup Script
 
@@ -987,28 +1066,21 @@ The USDA FoodData Central database will be imported from CSV files into MySQL.
 #!/bin/bash
 # scripts/setup_database.sh
 
-echo "Setting up Meal Tracker database..."
+echo "Setting up Meal Tracker SQLite database..."
 
-# Create database and user
-mysql -u root -p << EOF
-CREATE DATABASE IF NOT EXISTS meal_tracker
-    CHARACTER SET utf8mb4
-    COLLATE utf8mb4_unicode_ci;
+# Database file location
+DB_DIR="$HOME/.local/share/MealTracker"
+DB_FILE="$DB_DIR/mealtracker.db"
 
-CREATE USER IF NOT EXISTS 'meal_tracker_user'@'localhost'
-    IDENTIFIED BY 'your_secure_password';
+# Create directory if it doesn't exist
+mkdir -p "$DB_DIR"
 
-GRANT ALL PRIVILEGES ON meal_tracker.*
-    TO 'meal_tracker_user'@'localhost';
+# Create database and schema
+echo "Creating database and tables..."
+sqlite3 "$DB_FILE" < database/schema.sql
 
-FLUSH PRIVILEGES;
-EOF
-
-# Import schema
-echo "Creating tables..."
-mysql -u meal_tracker_user -p meal_tracker < database/schema.sql
-
-echo "Database setup complete!"
+echo "Database setup complete at: $DB_FILE"
+echo "Database size: $(du -h "$DB_FILE" | cut -f1)"
 ```
 
 ### USDA Data Import Script
@@ -1018,53 +1090,36 @@ echo "Database setup complete!"
 # scripts/import_usda_csv.py
 
 import csv
-import mysql.connector
-from mysql.connector import Error
+import sqlite3
 import sys
 from pathlib import Path
+import os
 
 def create_connection():
     """Create database connection"""
     try:
-        connection = mysql.connector.connect(
-            host='localhost',
-            database='meal_tracker',
-            user='meal_tracker_user',
-            password='your_secure_password'
+        db_dir = os.path.expanduser("~/.local/share/MealTracker")
+        db_path = os.path.join(db_dir, "mealtracker.db")
+
+        connection = sqlite3.connect(db_path
         )
         return connection
-    except Error as e:
-        print(f"Error connecting to MySQL: {e}")
+    except Exception as e:
+        print(f"Error connecting to SQLite: {e}")
         sys.exit(1)
 
 def import_foods(connection, csv_file_path):
     """Import foods from USDA CSV file"""
     cursor = connection.cursor()
 
+    # SQLite UPSERT syntax (INSERT OR REPLACE)
     insert_sql = """
-        INSERT INTO usda_foods (
+        INSERT OR REPLACE INTO usda_foods (
             fdc_id, description, data_type, brand_owner, brand_name,
             serving_size, serving_size_unit, household_serving,
             calories, protein, carbohydrate, total_fat, fiber,
             sugar, saturated_fat, sodium
-        ) VALUES (
-            %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
-        ) ON DUPLICATE KEY UPDATE
-            description = VALUES(description),
-            data_type = VALUES(data_type),
-            brand_owner = VALUES(brand_owner),
-            brand_name = VALUES(brand_name),
-            serving_size = VALUES(serving_size),
-            serving_size_unit = VALUES(serving_size_unit),
-            household_serving = VALUES(household_serving),
-            calories = VALUES(calories),
-            protein = VALUES(protein),
-            carbohydrate = VALUES(carbohydrate),
-            total_fat = VALUES(total_fat),
-            fiber = VALUES(fiber),
-            sugar = VALUES(sugar),
-            saturated_fat = VALUES(saturated_fat),
-            sodium = VALUES(sodium)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """
 
     print(f"Importing foods from {csv_file_path}...")
@@ -1130,10 +1185,11 @@ def main():
 
     try:
         import_foods(connection, csv_file)
-        print("\nImport complete! Optimizing indexes...")
+        print("\nImport complete! Rebuilding FTS5 index...")
 
         cursor = connection.cursor()
-        cursor.execute("OPTIMIZE TABLE usda_foods")
+        cursor.execute("INSERT INTO usda_foods_fts(usda_foods_fts) VALUES('rebuild')")
+        connection.commit()
         cursor.close()
 
         print("Done!")
@@ -1141,8 +1197,7 @@ def main():
         print(f"Error during import: {e}")
         sys.exit(1)
     finally:
-        if connection.is_connected():
-            connection.close()
+        connection.close()
 
 if __name__ == "__main__":
     main()
@@ -1161,7 +1216,7 @@ if __name__ == "__main__":
 python3 scripts/import_usda_csv.py /path/to/FoodData_Central_csv_2024-10-31/food.csv
 
 # 4. Verify import
-mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "SELECT COUNT(*) FROM usda_foods;"
 ```
 
 ---
@@ -1175,7 +1230,7 @@ mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
 | App Launch (Cold) | < 2 seconds | Time to first screen |
 | App Launch (Warm) | < 0.5 seconds | Subsequent launches |
 | Screen Transition | < 0.2 seconds | MVVM navigation |
-| Food Search (Local) | < 0.1 seconds | MySQL FULLTEXT search |
+| Food Search (Local) | < 0.1 seconds | SQLite FTS5 search |
 | Add Meal Entry | < 0.2 seconds | Insert + recalculate totals |
 | UI Responsiveness | 60 FPS | Smooth rendering |
 | Memory Usage | < 150 MB | Average usage |
@@ -1194,10 +1249,11 @@ mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
 ### Optimization Strategies
 
 1. **Database**
-   - FULLTEXT indexes for food search
+   - FTS5 virtual tables for food search
    - Composite indexes for common queries
    - Generated columns for computed values (calories)
-   - Connection pooling
+   - WAL mode for better concurrency
+   - PRAGMA optimizations (cache_size, temp_store)
 
 2. **Application**
    - Lazy loading for views
@@ -1219,8 +1275,8 @@ mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
 ### Phase 1: Foundation (Week 1)
 
 **Database**
-- [ ] Create MySQL schema
-- [ ] Set up FULLTEXT indexes
+- [ ] Create SQLite schema
+- [ ] Set up FTS5 virtual tables
 - [ ] Import USDA database (~1M records)
 - [ ] Create sample macro goals
 
@@ -1228,7 +1284,7 @@ mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
 - [ ] Create .NET solution with Avalonia UI
 - [ ] Implement design system (AXAML styles)
 - [ ] Create core data models
-- [ ] Set up MySqlConnector
+- [ ] Set up Microsoft.Data.Sqlite
 - [ ] Implement connection management
 
 ### Phase 2: Core Features (Weeks 2-3)
@@ -1243,7 +1299,7 @@ mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
 **UI Layer**
 - [ ] Daily log screen with MVVM
 - [ ] Macro progress visualization
-- [ ] Food search with FULLTEXT
+- [ ] Food search with FTS5
 - [ ] Add meal dialog
 - [ ] Date navigator
 
@@ -1280,28 +1336,34 @@ mysql -u meal_tracker_user -p -e "SELECT COUNT(*) FROM meal_tracker.usda_foods;"
 
 ## Appendix
 
-### MySQL Installation
+### SQLite Installation
 
 **Windows:**
 ```bash
-# Download MySQL Installer from mysql.com
-# Install MySQL Server 8.0
-# Set root password during installation
+# SQLite is typically pre-installed or available via:
+# - Download from https://www.sqlite.org/download.html
+# - Or install via package manager: choco install sqlite
+# No server setup required - SQLite is embedded in the application
 ```
 
 **macOS:**
 ```bash
-brew install mysql
-brew services start mysql
-mysql_secure_installation
+# SQLite is pre-installed on macOS
+# Verify with: sqlite3 --version
+# Optional: Install newer version via Homebrew
+brew install sqlite
 ```
 
 **Linux (Ubuntu/Debian):**
 ```bash
+# SQLite is typically pre-installed
+# Verify with: sqlite3 --version
+# If not installed:
 sudo apt update
-sudo apt install mysql-server
-sudo mysql_secure_installation
+sudo apt install sqlite3
 ```
+
+**Note:** SQLite is embedded directly in the application via Microsoft.Data.Sqlite NuGet package. The system sqlite3 CLI is only needed for manual database inspection and import scripts.
 
 ### .NET CLI Commands
 
@@ -1329,42 +1391,69 @@ dotnet publish src/MealTracker.Desktop/MealTracker.Desktop.csproj \
 
 ### Database Maintenance
 
-```sql
--- Backup database
-mysqldump -u meal_tracker_user -p meal_tracker > backup.sql
+```bash
+# Backup database (simple file copy)
+cp ~/.local/share/MealTracker/mealtracker.db ~/backups/mealtracker_backup_$(date +%Y%m%d).db
 
--- Restore database
-mysql -u meal_tracker_user -p meal_tracker < backup.sql
+# Restore database
+cp ~/backups/mealtracker_backup_20251214.db ~/.local/share/MealTracker/mealtracker.db
 
--- Optimize tables
-OPTIMIZE TABLE usda_foods, macro_goals, daily_logs, meal_entries;
+# Vacuum database (reclaim space and optimize)
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "VACUUM;"
 
--- Check index usage
-SHOW INDEX FROM usda_foods;
+# Analyze database (update statistics for query optimizer)
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "ANALYZE;"
 
--- Analyze query performance
-EXPLAIN SELECT * FROM usda_foods WHERE MATCH(description) AGAINST('chicken');
+# Check database integrity
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "PRAGMA integrity_check;"
+
+# Rebuild FTS5 indexes
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "INSERT INTO usda_foods_fts(usda_foods_fts) VALUES('rebuild');"
+
+# View database size
+du -h ~/.local/share/MealTracker/mealtracker.db
+
+# Analyze query performance
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "EXPLAIN QUERY PLAN SELECT * FROM usda_foods_fts WHERE usda_foods_fts MATCH 'chicken';"
 ```
 
 ### Troubleshooting
 
-**Connection Issues:**
+**Database Locked Errors:**
 ```bash
-# Check MySQL is running
-sudo systemctl status mysql
+# Check if database file exists and is writable
+ls -l ~/.local/share/MealTracker/mealtracker.db
 
-# Check user permissions
-mysql -u root -p -e "SHOW GRANTS FOR 'meal_tracker_user'@'localhost';"
+# Check for stale lock files (should not exist)
+ls -l ~/.local/share/MealTracker/mealtracker.db-shm
+ls -l ~/.local/share/MealTracker/mealtracker.db-wal
+
+# If locked, ensure no other process is using the database
+lsof ~/.local/share/MealTracker/mealtracker.db
 ```
 
 **Performance Issues:**
-```sql
--- Check slow queries
-SHOW FULL PROCESSLIST;
+```bash
+# Check database file size
+du -h ~/.local/share/MealTracker/mealtracker.db
 
--- Enable slow query log
-SET GLOBAL slow_query_log = 'ON';
-SET GLOBAL long_query_time = 1;
+# Rebuild FTS5 indexes if search is slow
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "INSERT INTO usda_foods_fts(usda_foods_fts) VALUES('rebuild');"
+
+# Run VACUUM to optimize database
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "VACUUM;"
+
+# Enable WAL mode for better concurrency
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "PRAGMA journal_mode=WAL;"
+```
+
+**Corrupted Database:**
+```bash
+# Check integrity
+sqlite3 ~/.local/share/MealTracker/mealtracker.db "PRAGMA integrity_check;"
+
+# If corrupted, restore from backup
+cp ~/backups/mealtracker_backup_20251214.db ~/.local/share/MealTracker/mealtracker.db
 ```
 
 ### References
@@ -1372,8 +1461,9 @@ SET GLOBAL long_query_time = 1;
 - [.NET Documentation](https://docs.microsoft.com/en-us/dotnet/)
 - [Avalonia UI Documentation](https://docs.avaloniaui.net/)
 - [ReactiveUI Documentation](https://www.reactiveui.net/)
-- [MySQL Documentation](https://dev.mysql.com/doc/)
-- [MySqlConnector Documentation](https://mysqlconnector.net/)
+- [SQLite Documentation](https://www.sqlite.org/docs.html)
+- [Microsoft.Data.Sqlite Documentation](https://docs.microsoft.com/en-us/dotnet/standard/data/sqlite/)
+- [SQLite FTS5 Documentation](https://www.sqlite.org/fts5.html)
 - [USDA FoodData Central](https://fdc.nal.usda.gov/)
 
 ---

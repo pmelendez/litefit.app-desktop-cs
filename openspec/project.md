@@ -7,7 +7,8 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 - Complete offline functionality - no internet required
 - Cross-platform native desktop app (Windows, macOS, Linux)
 - Privacy-first - all data stays local
-- Zero-cost - no cloud infrastructure or subscriptions
+- Zero-cost - no cloud infrastructure, database servers, or subscriptions
+- Simple setup - no database installation needed, SQLite embedded in app
 - Access to ~1M USDA foods database
 
 ## Tech Stack
@@ -17,16 +18,17 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 - **UI Framework:** Avalonia UI 11.0+ (cross-platform XAML)
 - **Architecture:** MVVM with ReactiveUI 19.0+
 - **Dependency Injection:** Microsoft.Extensions.DI
+- **JSON:** System.Text.Json (configuration, recipes)
 
 ### Backend/Data
-- **Database:** MySQL 8.0+ (local server, InnoDB storage)
-- **Data Access:** ADO.NET with MySqlConnector 2.3+ (no ORM)
+- **Database:** SQLite 3.35+ (embedded file-based, zero-config)
+- **Data Access:** Microsoft.Data.Sqlite 8.0+ (ADO.NET, no ORM)
 - **Pattern:** Repository pattern with direct SQL
-- **Search:** MySQL FULLTEXT indexes
+- **Search:** SQLite FTS5 full-text search
 
 ### Development Tools
 - Visual Studio 2022 / JetBrains Rider
-- MySQL Workbench (database administration)
+- DB Browser for SQLite (database administration)
 - NuGet (package management)
 - Git (version control)
 
@@ -56,14 +58,14 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 - **Direct SQL:** Parameterized queries, no ORM overhead
 - **Data Flow:**
   ```
-  View (XAML) → ViewModel (ReactiveUI) → Repository (ADO.NET) → MySQL
+  View (XAML) → ViewModel (ReactiveUI) → Repository (ADO.NET) → SQLite
   ```
 
 ### Testing Strategy
 - **Unit Tests:** Repository logic, macro calculations, business logic
-- **Integration Tests:** Database operations with real MySQL instance
+- **Integration Tests:** Database operations with in-memory SQLite
 - **UI Tests:** Critical user flows (add meal, search food, track macros)
-- **Performance Tests:** Database query performance, search latency
+- **Performance Tests:** Database query performance, FTS5 search latency
 - **Test Framework:** xUnit or NUnit with Moq for mocking
 - **Coverage:** Focus on repositories and business logic (>80% target)
 
@@ -88,14 +90,17 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 ### Database Schema
 - **usda_foods:** ~1 million USDA FoodData Central records
   - Nutritional values per 100g
-  - FULLTEXT search on description and brand name
+  - FTS5 virtual table (`usda_foods_fts`) for full-text search on description and brand name
 - **macro_goals:** User's macro targets (one active at a time)
+  - Generated column for calculated calories
 - **daily_logs:** One record per date for tracking
 - **meal_entries:** Individual food entries linked to meals
-  - References USDA foods, custom foods, or recipes
+  - References USDA foods, custom foods, or recipes (exclusive via CHECK constraint)
   - Caches nutritional values for historical accuracy
 - **custom_foods:** User-created food items
+  - FTS5 virtual table (`custom_foods_fts`) for search
 - **recipes:** Multi-ingredient recipes with serving calculations
+  - FTS5 virtual table (`recipes_fts`) for search
 - **recipe_ingredients:** Ingredients for each recipe
 
 ### Data Relationships
@@ -114,11 +119,11 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 
 ### Technical Constraints
 - **Offline-Only:** No network connectivity required or used
-- **Local Database:** MySQL must be installed and running locally
+- **Embedded Database:** SQLite embedded in app - no server installation required
 - **Single-User:** No authentication or multi-user support needed
 - **No ORM:** Direct SQL via ADO.NET for performance (no Entity Framework)
 - **Cross-Platform:** Must work on Windows 10+, macOS 10.15+, Linux (Ubuntu 20.04+)
-- **Portable:** Preferably single-file executable or minimal installation
+- **Portable:** Single-file executable, database stored in user's AppData directory
 
 ### Business Constraints
 - **Zero-Cost:** No cloud infrastructure costs
@@ -128,9 +133,9 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 
 ### Data Constraints
 - **Large Dataset:** USDA database contains ~1M food records
-- **Search Performance:** Full-text search must be fast despite dataset size
+- **Search Performance:** FTS5 full-text search must be fast despite dataset size
 - **Historical Accuracy:** Cached nutritional values prevent retroactive changes
-- **Data Integrity:** Foreign key constraints and CHECK constraints enforced
+- **Data Integrity:** Foreign key constraints (via PRAGMA) and CHECK constraints enforced
 
 ### Design Constraints
 - **Muted Color Theme:** Calming, focused UI with soft blues, earthy tones
@@ -140,10 +145,10 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 ## External Dependencies
 
 ### Required Software
-- **MySQL 8.0+:** Local database server (user must install separately)
-  - InnoDB storage engine
-  - utf8mb4 character set
-  - FULLTEXT search capabilities
+- **SQLite 3.35+:** Embedded in app via NuGet package (no installation required)
+  - FTS5 full-text search extension
+  - UTF-8 character set (default)
+  - WAL mode for better performance
 - **.NET 8 Runtime:** Required for running the application
   - Bundled in self-contained builds
   - Or installed separately for framework-dependent builds
@@ -152,11 +157,11 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 - **USDA FoodData Central:** One-time CSV import
   - Download from: https://fdc.nal.usda.gov/download-datasets.html
   - ~1 million food records
-  - Import via Python script or SQL bulk load
+  - Import via Python script or bulk insert
   - Periodic manual updates (not automatic)
 
 ### NuGet Packages
-- **MySqlConnector** (2.3+): MySQL ADO.NET driver
+- **Microsoft.Data.Sqlite** (8.0+): SQLite ADO.NET driver
 - **Avalonia** (11.0+): Cross-platform UI framework
 - **ReactiveUI** (19.0+): MVVM framework
 - **Microsoft.Extensions.DependencyInjection:** DI container
@@ -164,8 +169,9 @@ Standalone Meal Tracker desktop application for tracking daily food intake and m
 
 ### Development Dependencies
 - Visual Studio 2022 or JetBrains Rider
-- MySQL Workbench (optional, for database admin)
+- DB Browser for SQLite (optional, for database inspection)
 - .NET 8 SDK (for building)
+- sqlite3 CLI (optional, for import scripts)
 
 ### No External Services
 - No API calls
